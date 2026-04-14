@@ -27,6 +27,7 @@ class csv_doc:
         self.direction=[]
         self.ROI=[]
         self.count=0
+        self.ROI_count=[]
     
     def clear_count(self):
         self.count=0
@@ -62,12 +63,11 @@ class csv_doc:
         return cleaned_row
     
     def clear_key_direction(self):
-        self.ROI_count=[]
         self.direction=[]
         self.ROI=[]
     
     def key_direction_info(self,info_data,info_num):
-        self.ROI_count=info_num
+        self.ROI_count.append(info_num) # keep track of how many ROI in the dataset added for each.
         
         result=re.split(r'[:,(,)]',info_data)
         location_ROI=re.search(r"ROI",result[-2]) #re.match is only beginning of strings, this is any part of string
