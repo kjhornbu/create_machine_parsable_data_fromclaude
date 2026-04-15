@@ -3,12 +3,12 @@
 '''
 A script that takes md files from claude and converts the to/from tracts into csv documents parsable by computer
 
-Example Utilization python md_to_csv.py  /Users/kjh60/Dropbox/AgingBXD_DTI/08_DMBA_Claude_Connectome_Validation_Set_RW /Users/kjh60/Desktop/test_claude True
+Example Utilization python md_to_csv.py  /Users/kjh60/Dropbox/AgingBXD_DTI/08_DMBA_Claude_Connectome_Validation_Set_RW /Users/kjh60/Desktop/test_claude 1
 
 Where /Users/kjh60/Dropbox/AgingBXD_DTI/08_DMBA_Claude_Connectome_Validation_Set_RW is the path where the Claude data files exist within
 and /Users/kjh60/Desktop/test_claude is the path to where the output file will be storage
-    with option True/False -- True indicates the final file should be a single output (this will automatically be saved as DMBA_ComputerParsable_TractDocument.csv in the output directory),
-    or False to indicate the final file should actually be a file for each region of the brain using a same name formating as the .md input (just saved into the output directory with .csv)
+    with option 1/0 -- 1 indicates the final file should be a single output (this will automatically be saved as DMBA_ComputerParsable_TractDocument.csv in the output directory),
+    or 0 to indicate the final file should actually be a file for each region of the brain using a same name formating as the .md input (just saved into the output directory with .csv)
 
 '''
 #Preliminaries
@@ -158,11 +158,12 @@ def main():
     ## Files to use
     input_directory = sys.argv[1] #Whole directory of md files
     output_directory = sys.argv[2] #directory where combined file should go
-    one_out_file = sys.argv[3] #True/false to save in a combined or single file
-
+    one_out_file = bool(int(sys.argv[3])) #1/0 to save in a combined or single file
+    
     files = list(Path(input_directory).glob('*DMBA.md'))
-
-    if one_out_file:
+    
+    if one_out_file is True:
+       
         out_file = ppath.join(output_directory,'DMBA_ComputerParsable_TractDocument.csv')
         ## Actual Thing That does the converting -- As a Single Output File
         save_doc=csv_doc()
@@ -182,8 +183,12 @@ def main():
                     save_doc.data_wrangle(info_data,data)
 
         DataFrame=pd.DataFrame(save_doc.data,columns=save_doc.header[0])
+        DataFrame = DataFrame[['REGION','DIRECTION','NODE','STRENGTH IN GROUP']]
+        DataFrame['NODE'] = DataFrame['NODE'].str[:3]
         DataFrame.to_csv(out_file)
-
+        
+        print('Conversion Completed - Saved in Single File')
+        
     else:
         ## Actual Thing That does the converting -- As a multi file Process
         for imf,md_file in enumerate(files):
@@ -204,8 +209,11 @@ def main():
                     save_doc.data_wrangle(info_data,data)
 
             DataFrame=pd.DataFrame(save_doc.data,columns=save_doc.header[0])
+            DataFrame = DataFrame[['REGION','DIRECTION','NODE','STRENGTH IN GROUP']]
+            DataFrame['NODE'] = DataFrame['NODE'].str[:3]
             DataFrame.to_csv(out_file)
 
-
+        print('Conversion Completed - Saved in Multiple Files By Region')
+        
 if __name__ == '__main__':
     main()
