@@ -185,6 +185,7 @@ def main():
         DataFrame=pd.DataFrame(save_doc.data,columns=save_doc.header[0])
         DataFrame = DataFrame[['REGION','DIRECTION','NODE','STRENGTH IN GROUP']]
         DataFrame['NODE'] = DataFrame['NODE'].str[:3]
+        DataFrame.index.name='INDEX'
         DataFrame.to_csv(out_file)
         
         print('Conversion Completed - Saved in Single File')
@@ -211,6 +212,7 @@ def main():
             DataFrame=pd.DataFrame(save_doc.data,columns=save_doc.header[0])
             DataFrame = DataFrame[['REGION','DIRECTION','NODE','STRENGTH IN GROUP']]
             DataFrame['NODE'] = DataFrame['NODE'].str[:3]
+            DataFrame.index.name='INDEX'
             DataFrame.to_csv(out_file)
 
         print('Conversion Completed - Saved in Multiple Files By Region')
