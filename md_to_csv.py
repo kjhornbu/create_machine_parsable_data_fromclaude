@@ -68,7 +68,21 @@ class csv_doc:
     
     def key_direction_info(self,info_data,info_num):
         self.ROI_count.append(info_num) # keep track of how many ROI in the dataset added for each.
-        
+
+        # NEW CASE: heading text like "Table 1: Afferents terminating in STD"
+        # or "Table 2: Efferents originating from STD" -- no "(ROI -> REGION)"
+        # tag and no separate paragraph in between heading and table.
+        new_case = re.search(r'(terminating in|originating from)\s+([A-Za-z0-9\-]+)\s*$', info_data)
+        if new_case:
+            if new_case.group(1) == 'terminating in':
+                self.direction = 'TO'
+            else:
+                self.direction = 'FROM'
+            self.ROI = new_case.group(2)
+            return
+
+        # OLD CASE: heading/paragraph text carries a "(ROI -> REGION)" or
+        # "(REGION -> ROI)" tag, or Source:/Sink: language for white matter.
         result=re.split(r'[:,(,)]',info_data)
         location_ROI=re.search(r"ROI",result[-2]) #re.match is only beginning of strings, this is any part of string
         
@@ -97,17 +111,18 @@ class csv_doc:
                 self.direction='FROM'
                 self.ROI=dir_parts[-1]
                 
-    def data_wrangle(self,info_data,data):
+    def data_wrangle(self,info_text,data):
         #Does the actual organization and pushing of data into the save_doc
+        #info_text is the plain heading string chosen by find_table_title_text()
         for ir,entry_r in enumerate(data):
             if ir == 0 and self.header == []:
-                self.key_direction_info(info_data[2],len(data)-1)
+                self.key_direction_info(info_text,len(data)-1)
                 self.make_header_row(entry_r)
                 self.increment_count()
             elif ir == 0:
                 if self.count<=1:
                     self.clear_key_direction()
-                    self.key_direction_info(info_data[2],len(data)-1)
+                    self.key_direction_info(info_text,len(data)-1)
                     self.increment_count()
 
                 else:
@@ -117,6 +132,30 @@ class csv_doc:
                 self.add_data_row(entry_r)
             
                     
+def find_table_title_text(blocks, block_idx):
+    """Return the heading text that belongs to the table at block_idx.
+
+    OLD CASE: heading, then a short paragraph, then the table.
+    The heading sits two blocks back.
+
+    NEW CASE: heading, then the table right away (no paragraph in between).
+    The heading sits one block back.
+
+    Returns None if no heading is found in either position.
+    """
+    prev2 = blocks[block_idx-2] if block_idx-2 >= 0 else None
+    prev1 = blocks[block_idx-1] if block_idx-1 >= 0 else None
+
+    if prev2 is not None and prev2[0] == 'heading':
+        # OLD CASE
+        return prev2[2]
+    elif prev1 is not None and prev1[0] == 'heading':
+        # NEW CASE
+        return prev1[2]
+    else:
+        return None
+
+
 def parse_md(md_text):
     """Yield blocks: ('heading', level, text), ('para', text), ('table', rows)."""
     lines = md_text.splitlines()
@@ -169,6 +208,7 @@ def main():
         save_doc=csv_doc()
 
         for imf,md_file in enumerate(files):
+            print(md_file)
             md_text = Path(md_file).read_text()
             blocks = list(parse_md(md_text)) 
             # This is basically a dataset of Key about phrase, phrase (may be multiple entries here) ..... We are going to iterate over these until we find the table we want ot pull out for the csv
@@ -176,11 +216,18 @@ def main():
 
             for block_idx, block in enumerate(blocks):
                 kind = block[0] # The type of data working with
+                print(kind)
                 if kind == 'table':
-                    info_data=blocks[block_idx-2]
+                    info_text=find_table_title_text(blocks,block_idx)
                     data=block[1]
+                    print(info_text)
+                    print(data)
 
-                    save_doc.data_wrangle(info_data,data)
+                    if info_text is None:
+                        print(f"WARNING: no heading found near table at block {block_idx} in {md_file}; skipping table")
+                        continue
+
+                    save_doc.data_wrangle(info_text,data)
 
         DataFrame=pd.DataFrame(save_doc.data,columns=save_doc.header[0])
         DataFrame = DataFrame[['REGION','DIRECTION','NODE','STRENGTH IN GROUP']]
@@ -204,10 +251,14 @@ def main():
             for block_idx, block in enumerate(blocks):
                 kind = block[0] # The type of data working with
                 if kind == 'table':
-                    info_data=blocks[block_idx-2]
+                    info_text=find_table_title_text(blocks,block_idx)
                     data=block[1]
 
-                    save_doc.data_wrangle(info_data,data)
+                    if info_text is None:
+                        print(f"WARNING: no heading found near table at block {block_idx} in {md_file}; skipping table")
+                        continue
+
+                    save_doc.data_wrangle(info_text,data)
 
             DataFrame=pd.DataFrame(save_doc.data,columns=save_doc.header[0])
             DataFrame = DataFrame[['REGION','DIRECTION','NODE','STRENGTH IN GROUP']]
