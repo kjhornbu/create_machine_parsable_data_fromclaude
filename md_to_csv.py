@@ -208,6 +208,7 @@ def main():
         save_doc=csv_doc()
 
         for imf,md_file in enumerate(files):
+            print("Now Working on ...")
             print(md_file)
             md_text = Path(md_file).read_text()
             blocks = list(parse_md(md_text)) 
@@ -216,12 +217,9 @@ def main():
 
             for block_idx, block in enumerate(blocks):
                 kind = block[0] # The type of data working with
-                print(kind)
                 if kind == 'table':
                     info_text=find_table_title_text(blocks,block_idx)
                     data=block[1]
-                    print(info_text)
-                    print(data)
 
                     if info_text is None:
                         print(f"WARNING: no heading found near table at block {block_idx} in {md_file}; skipping table")
